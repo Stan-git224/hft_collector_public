@@ -369,9 +369,9 @@ async fn main() {
                     }
                     match b.status {
                         BookStatus::Synced => {
-                            if let Some(mid) = b.get_mid_price() {
-                                let imbalance = b.get_deep_imbalance(depth).unwrap_or(0.0);
-                                // println!("[Live] {} |Current mid: {} | {depth} layers imbalance: {:.4}", symbol, mid, imbalance);
+                            if let Some(_mid) = b.get_mid_price() {
+                                let _imbalance = b.get_deep_imbalance(depth).unwrap_or(0.0);
+                                // println!("[Live] {} |Current mid: {} | {depth} layers imbalance: {:.4}", symbol, _mid, _imbalance);
                             }
                         }
                         BookStatus::Stale => {

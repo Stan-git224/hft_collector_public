@@ -173,3 +173,68 @@ impl SnapshotScheduler {
         false
     }
 }
+
+// =========================================
+// test module: only compiled under cargo test
+// =========================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    // -------------------------------------------------------------
+    // test 1: write_batch_to_parquet defends safely against empty data
+    // -------------------------------------------------------------
+    #[test]
+    fn test_write_batch_empty_protection() {
+        // pass completely empty bids and asks
+        // if the guard works, it returns early instead of panicking when OpenOptions can't find the later path
+        write_batch_to_parquet(
+            "BTCUSDT",
+            1717722720000,
+            vec![],
+            vec![],
+            "./invalid_path_that_should_never_be_reached",
+            false
+        );
+        // reaching here without a crash means the test passed
+    }
+
+    // -------------------------------------------------------------
+    // test 2: SnapshotScheduler's time-trigger logic is precise
+    // -------------------------------------------------------------
+    #[test]
+    fn test_snapshot_scheduler_trigger_logic() {
+        // scheduler that snapshots once every 15 minutes
+        let mut scheduler = SnapshotScheduler::new("15m");
+
+        // case A: 00:00:00 (aligned to midnight, new bucket) -> must trigger
+        let time_00_00 = Utc.with_ymd_and_hms(2026, 6, 7, 0, 0, 0).unwrap();
+        assert_eq!(scheduler.should_trigger(time_00_00), true, "00:00 should trigger");
+
+        // case B: 00:00:30 (same minute, checked again) -> must NOT re-trigger, avoids double write
+        let time_00_00_30 = Utc.with_ymd_and_hms(2026, 6, 7, 0, 0, 30).unwrap();
+        assert_eq!(scheduler.should_trigger(time_00_00_30), false, "must not re-trigger within the same minute");
+
+        // case C: 00:05:00 (not on a 15-minute boundary) -> must NOT trigger
+        let time_00_05 = Utc.with_ymd_and_hms(2026, 6, 7, 0, 5, 0).unwrap();
+        assert_eq!(scheduler.should_trigger(time_00_05), false, "00:05 should not trigger");
+
+        // case D: 00:15:00 (entered the next 15-minute bucket) -> must trigger
+        let time_00_15 = Utc.with_ymd_and_hms(2026, 6, 7, 0, 15, 0).unwrap();
+        assert_eq!(scheduler.should_trigger(time_00_15), true, "00:15 should trigger the next bucket");
+    }
+
+    // -------------------------------------------------------------
+    // test 3: SnapshotScheduler with invalid input (default behavior)
+    // -------------------------------------------------------------
+    #[test]
+    fn test_snapshot_scheduler_default_fallback() {
+        // deliberately pass a garbage string; expect it to fall through to the match default (1 hour = 60 minutes)
+        let mut scheduler = SnapshotScheduler::new("invalid_interval");
+
+        // if it's 1 hour, then 01:00:00 should trigger
+        let time_01_00 = Utc.with_ymd_and_hms(2026, 6, 7, 1, 0, 0).unwrap();
+        assert_eq!(scheduler.should_trigger(time_01_00), true, "invalid input should default to 1h and trigger");
+    }
+}

@@ -67,11 +67,39 @@ warmup, strategy depth, symbol list), each with a short comment.
 
 ## Benchmarks
 
-Criterion covers the hot paths (fixed-point parse, snapshot load, incremental update):
+Criterion microbenchmarks for the hot paths:
 
     cargo bench
 
-HTML reports land in `target/criterion/`.
+HTML reports land in `target/criterion/`. Measured on an Apple M3 Pro (macOS 15.8,
+rustc 1.95, `--release`), 100 samples each, 3s warm-up and 5s measurement. Figures are the
+criterion mean with its 95% confidence interval, not tail-latency percentiles.
+
+| Benchmark | What it measures | Time |
+|---|---|---|
+| `fast_parse_price` | one price string into an `i64` fixed point | ~10 ns |
+| `update_pure_numbers` | apply a pre-parsed numeric diff | ~95 ns |
+| `update_levels` | apply a ~5-level diff (parse + BTreeMap) | ~190 ns |
+| `load_snapshot` | load a small REST snapshot | ~630 ns |
+| `full_depth_update_processing` | one 20-level WSS frame, end to end | ~4.2 µs |
+
+The last row is **local processing latency**: received JSON text to updated book, covering
+the serde_json parse, borrow conversion, the `U`/`u`/`pu` sequence check, and the level
+apply. It excludes network, socket read, and exchange time, so it is not a wire-to-wire HFT
+figure. The parse dominates it: the book update itself is the ~190 ns row, the rest is JSON
+deserialization and the temporary allocations around it.
+
+## Testing
+
+    cargo test
+
+- Unit tests (3): the Parquet writer's empty-input guard, and the snapshot scheduler's
+  bucket-trigger and invalid-interval fallback logic.
+- Benchmarks double as regression guards for the hot paths above.
+
+Not automated here: live reconnect and sequence-gap recovery (exercised by hand against the
+real feed), concurrent reader/writer behaviour under load, and malformed-frame handling.
+Those are integration-level scenarios without a harness in this repo.
 
 ## Data
 
