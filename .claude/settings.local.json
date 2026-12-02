@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sysctl -n machdep.cpu.brand_string)",
+      "Bash(sysctl -n hw.ncpu)",
+      "Bash(echo \"cores: $\\(sysctl -n hw.ncpu \\)\")",
+      "Bash(sw_vers)",
+      "Bash(rustc --version)",
+      "Bash(cargo build *)",
+      "Bash(git check-ignore *)",
+      "Bash(git checkout *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}
